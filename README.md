@@ -4,9 +4,11 @@ A VS Code extension for workspaces that hold many PlatformIO projects. It lists 
 
 It is not affiliated with PlatformIO.
 
+![alt text](images/screenshot.png)
+
 ## Before you start
 
-You need the PlatformIO IDE or pioarduino IDE extension, with PlatformIO Core installed. PIO Projects uses them to build and flash; it does not replace them.
+You need the PlatformIO IDE or pioarduino IDE extension. PIO Projects uses them to build and flash; it does not replace them.
 
 ## Getting started
 
