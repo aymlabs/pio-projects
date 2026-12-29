@@ -2,4 +2,4 @@
 
 ## 0.1.0
 
-First release: the PIO Projects tree, with Build, Build & Flash, Build, Flash & Monitor, Monitor, Monitor to Log File, Flash Last Binary and Clean on each env.
+First release: the PIO Projects tree, with Build, Build & Flash, Build, Flash & Monitor, Monitor, Monitor to Log File, Flash Last Binary (ESP32) and Clean on each env. Flash Last Binary (ESP32) flashes the env's last `firmware.factory.bin`, the merged image that the pioarduino espressif32 platform writes in `.pio/build/<env>/`, with esptool. It writes every part of that image except the data partitions other than otadata, so the board keeps its stored settings and file system.
