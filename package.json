@@ -63,11 +63,6 @@
         "icon": "$(go-to-file)"
       },
       {
-        "command": "pioProjects.reveal",
-        "title": "Show in PIO Projects",
-        "category": "PIO Projects"
-      },
-      {
         "command": "pioProjects.build",
         "title": "Build",
         "category": "PIO Projects",
@@ -99,7 +94,7 @@
       },
       {
         "command": "pioProjects.flash",
-        "title": "Flash Last Binary",
+        "title": "Flash Last Binary (ESP32)",
         "category": "PIO Projects",
         "icon": "$(zap)"
       },
@@ -163,13 +158,6 @@
           "command": "pioProjects.openIni",
           "when": "view == pioProjects && viewItem == pioProject",
           "group": "9_open@2"
-        }
-      ],
-      "explorer/context": [
-        {
-          "command": "pioProjects.reveal",
-          "when": "explorerResourceIsFolder || resourceFilename == platformio.ini",
-          "group": "navigation@100"
         }
       ],
       "commandPalette": [
@@ -251,12 +239,7 @@
         "pioProjects.followActiveEditor": {
           "type": "boolean",
           "default": true,
-          "description": "Select the project of the file in the active editor."
-        },
-        "pioProjects.gitAddSavedBinaries": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "Before **Flash Last Binary**, `git add` the saved binary if git does not track it yet, for teams that commit `bin/`."
+          "description": "Select the project of the file in the active tab."
         }
       }
     }

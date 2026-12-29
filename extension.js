@@ -16,15 +16,17 @@ const ACTIONS = {
   uploadMonitor: 'Build, Flash & Monitor',
   monitor: 'Monitor',
   monitorLog: 'Monitor to Log File',
-  flash: 'Flash Last Binary',
+  flash: 'Flash Last Binary (ESP32)',
   clean: 'Clean',
 };
 const MONITORS = new Set(['monitor', 'monitorLog', 'uploadMonitor']);
 const USES_PORT = new Set(['upload', 'flash', ...MONITORS]);
+// Flash Last Binary (ESP32)'s baud rate when the env sets no upload_speed, as most ESP32 boards' manifests give.
+const DEFAULT_ESP32_BAUD = 460800;
 
 const config = () => vscode.workspace.getConfiguration('pioProjects');
 
-// ---------- platformio.ini and saved binaries ----------
+// ---------- platformio.ini and last builds ----------
 
 function parseIni(text) {
   const envs = [];
@@ -57,19 +59,51 @@ function splitList(s) {
   return s.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean);
 }
 
-// The binary saved by scripts/save_binaries.py in bin/<env>/, or null when there is none
-// or an image is missing.
-function savedBinary(dir, env) {
-  const folder = path.join(dir, 'bin', env);
-  const manifestPath = path.join(folder, 'flash.json');
+// The env's last build: the newest merged image, <PROGNAME>.factory.bin, that the pioarduino
+// espressif32 platform writes in .pio/build/<env>/ with every build, or null when there is none.
+// The image holds the bootloader, the partition table and the app, laid out from address 0x0;
+// flashSegments decides which of its parts are written.
+function lastBuild(dir, env) {
+  const folder = path.join(dir, '.pio', 'build', env);
   try {
-    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    if (!Array.isArray(manifest.images) || manifest.images.length === 0) return null;
-    if (!manifest.images.every((i) => i.offset && i.file && fs.existsSync(path.join(folder, i.file)))) return null;
-    return { folder, manifestPath, manifest, time: fs.statSync(manifestPath).mtimeMs };
+    let best = null;
+    for (const name of fs.readdirSync(folder)) {
+      if (!name.endsWith('.factory.bin')) continue;
+      const file = path.join(folder, name);
+      const time = fs.statSync(file).mtimeMs;
+      if (!best || time > best.time) best = { folder, file, time };
+    }
+    return best;
   } catch {
     return null;
   }
+}
+
+// The parts of a merged image to write, as [{ offset, bytes }], leaving out every data
+// partition except otadata: the merged image holds those areas blank (0xFF), so writing it
+// whole would erase the board's NVS (Preferences) settings, file system and core dump.
+// PlatformIO's own upload writes no data partition but otadata either.
+// Throws when the image holds no partition table, rather than risk erasing data.
+function flashSegments(image) {
+  const parts = [];
+  for (let base = 0; base + 32 <= image.length && parts.length === 0; base += 0x1000) {
+    for (let at = base; at + 32 <= image.length && image[at] === 0xaa && image[at + 1] === 0x50; at += 32) {
+      parts.push({ type: image[at + 2], subtype: image[at + 3], offset: image.readUInt32LE(at + 4), size: image.readUInt32LE(at + 8) });
+    }
+  }
+  if (parts.length === 0) throw new Error('found no partition table in the image, so it cannot tell where the settings are');
+  const DATA = 0x01, OTA = 0x00;
+  const holes = parts.filter((p) => p.type === DATA && p.subtype !== OTA).sort((a, b) => a.offset - b.offset);
+  const segments = [];
+  let start = 0;
+  for (const h of holes) {
+    const end = Math.min(h.offset, image.length);
+    if (end > start) segments.push({ offset: start, bytes: image.subarray(start, end) });
+    start = Math.max(start, h.offset + h.size);
+  }
+  if (image.length > start) segments.push({ offset: start, bytes: image.subarray(start) });
+  // Drop parts that are only padding, such as the gap before the bootloader.
+  return segments.filter((s) => s.bytes.some((b) => b !== 0xff));
 }
 
 function age(ms) {
@@ -105,8 +139,8 @@ class ProjectTree {
       const { envs, defaultEnvs } = parseIni(text);
       const project = { kind: 'project', dir, ini: uri, name: path.basename(dir), sortKey: rel.replace(/\\/g, '/') };
       project.envNodes = envs.map((env) => {
-        const saved = savedBinary(dir, env);
-        return { kind: 'env', project, env, isDefault: defaultEnvs.includes(env), binTime: saved ? saved.time : null };
+        const build = lastBuild(dir, env);
+        return { kind: 'env', project, env, isDefault: defaultEnvs.includes(env), binTime: build ? build.time : null };
       });
       projects.push(project);
     }
@@ -147,7 +181,7 @@ class ProjectTree {
     item.id = node.project.dir + '|' + node.env;
     item.description = node.isDefault ? '*' : '';
     item.tooltip = node.binTime !== null ? `Last binary built ${age(node.binTime)}` : undefined;
-    // "pioEnvBin" adds Flash Last Binary to the right-click menu.
+    // "pioEnvBin" adds Flash Last Binary (ESP32) to the right-click menu.
     item.contextValue = node.binTime !== null ? 'pioEnvBin' : 'pioEnv';
     return item;
   }
@@ -191,34 +225,28 @@ function esptoolVersion() {
   });
 }
 
-function git(cwd, args) {
-  return new Promise((resolve) => execFile('git', args, { cwd }, (err) => resolve(!err)));
-}
-
-// With pioProjects.gitAddSavedBinaries, a saved binary git does not track yet is added,
-// so it is committed with the code.
-async function gitAddSaved(saved) {
-  const files = [saved.manifestPath, ...saved.manifest.images.map((i) => path.join(saved.folder, i.file))];
-  for (const f of files) {
-    if (!(await git(saved.folder, ['ls-files', '--error-unmatch', f]))) await git(saved.folder, ['add', f]);
-  }
-}
-
-// The env's own monitor_filters, as pio resolves them, since filters given on the command line replace them.
-function monitorFilters(dir, env) {
+// The env's options as pio resolves them (inheritance and ${...} included), as a Map, or null
+// when pio cannot read the project.
+function envOptions(dir, env) {
   return new Promise((resolve) => {
     execFile(pioPath(), ['project', 'config', '-d', dir, '--json-output'], { maxBuffer: 16 * 1024 * 1024 }, (err, stdout) => {
       if (err) return resolve(null);
       try {
         const section = JSON.parse(stdout).find(([name]) => name === 'env:' + env);
-        const option = section && section[1].find(([k]) => k === 'monitor_filters');
-        const value = option ? option[1] : [];
-        resolve(Array.isArray(value) ? value : splitList(String(value)));
+        resolve(new Map(section ? section[1] : []));
       } catch {
         resolve(null);
       }
     });
   });
+}
+
+// The env's own monitor_filters, since filters given on the command line replace them.
+async function monitorFilters(dir, env) {
+  const options = await envOptions(dir, env);
+  if (!options) return null;
+  const value = options.get('monitor_filters') || [];
+  return Array.isArray(value) ? value : splitList(String(value));
 }
 
 // ---------- running ----------
@@ -245,18 +273,27 @@ async function commandFor(dir, env, action) {
       return [pioPath(), ['device', 'monitor', ...base, ...all.flatMap((f) => ['-f', f])], dir];
     }
     case 'flash': {
-      const saved = savedBinary(dir, env);
-      const m = saved.manifest;
+      // The image's header already holds the flash mode, frequency and size, which esptool keeps.
+      // A port pattern such as COM* is left out: esptool then finds the board itself.
+      const build = lastBuild(dir, env);
+      const options = (await envOptions(dir, env)) || new Map();
+      const port = options.get('upload_port');
       const [cmd, lead] = esptoolCommand();
       const write = (await esptoolVersion()) >= 5 ? 'write-flash' : 'write_flash';
-      const args = [...lead, '-c', m.chip || 'auto'];
-      if (m.port) args.push('-p', String(m.port));
-      if (m.baud) args.push('-b', String(m.baud));
-      args.push(write);
-      if (m.flashMode) args.push('-fm', m.flashMode);
-      if (m.flashFreq) args.push('-ff', m.flashFreq);
-      for (const i of m.images) args.push(String(i.offset), i.file);
-      return [cmd, args, saved.folder];
+      const args = [...lead];
+      if (port && !/[*?[]/.test(String(port))) args.push('-p', String(port));
+      args.push('-b', String(options.get('upload_speed') || DEFAULT_ESP32_BAUD), write);
+      // Each part goes to its own file, which esptool writes at the part's address.
+      const out = path.join(build.folder, 'pio-projects-flash');
+      fs.rmSync(out, { recursive: true, force: true });
+      fs.mkdirSync(out);
+      for (const s of flashSegments(fs.readFileSync(build.file))) {
+        const hex = '0x' + s.offset.toString(16);
+        const file = path.join(out, `${hex}.bin`);
+        fs.writeFileSync(file, s.bytes);
+        args.push(hex, file);
+      }
+      return [cmd, args, build.folder];
     }
     case 'clean':
       return [pioPath(), ['run', ...base, '-t', 'clean'], dir];
@@ -294,13 +331,17 @@ async function runAction(node, action) {
   await stopExecutions((d) => (d.dir === project.dir && d.env === env && d.action === action) || (USES_PORT.has(action) && MONITORS.has(d.action)));
 
   if (action === 'flash') {
-    const saved = savedBinary(project.dir, env);
-    if (!saved) return vscode.window.showWarningMessage(`PIO Projects: ${project.name} has no saved binary in bin/${env}.`);
-    if (config().get('gitAddSavedBinaries')) await gitAddSaved(saved);
-    vscode.window.setStatusBarMessage(`PIO Projects: flashing ${project.name} (${env}), built ${age(saved.time)}`, 8000);
+    const build = lastBuild(project.dir, env);
+    if (!build) return vscode.window.showWarningMessage(`PIO Projects: ${project.name} has no build of ${env} with a .factory.bin image.`);
+    vscode.window.setStatusBarMessage(`PIO Projects: flashing ${project.name} (${env}), built ${age(build.time)}`, 8000);
   }
 
-  const [command, args, cwd] = await commandFor(project.dir, env, action);
+  let command, args, cwd;
+  try {
+    [command, args, cwd] = await commandFor(project.dir, env, action);
+  } catch (e) {
+    return vscode.window.showErrorMessage(`PIO Projects: ${ACTIONS[action]} of ${project.name} (${env}) stopped: ${e.message}.`);
+  }
   const task = new vscode.Task(
     { type: TASK_TYPE, dir: project.dir, env, action },
     vscode.TaskScope.Workspace,
@@ -321,6 +362,15 @@ async function runAction(node, action) {
 
 // ---------- activation ----------
 
+// The file in the active tab, whichever editor shows it, or undefined for a tab without one,
+// such as a Markdown preview or the settings.
+function activeFile() {
+  const tab = vscode.window.tabGroups.activeTabGroup.activeTab;
+  const input = tab && tab.input;
+  const uri = input && (input.uri || input.modified);
+  return uri instanceof vscode.Uri && uri.scheme === 'file' ? uri : undefined;
+}
+
 function activate(context) {
   const tree = new ProjectTree();
   const view = vscode.window.createTreeView('pioProjects', { treeDataProvider: tree, showCollapseAll: true });
@@ -331,7 +381,7 @@ function activate(context) {
     clearTimeout(timer);
     timer = setTimeout(() => tree.refresh(), 300);
   };
-  const watchers = ['**/platformio.ini', '**/bin/*/flash.json'].map((g) => vscode.workspace.createFileSystemWatcher(g));
+  const watchers = ['**/platformio.ini', '**/.pio/build/*/*.factory.bin'].map((g) => vscode.workspace.createFileSystemWatcher(g));
   for (const w of watchers) {
     w.onDidChange(refreshSoon);
     w.onDidCreate(refreshSoon);
@@ -340,14 +390,24 @@ function activate(context) {
   context.subscriptions.push(
     ...watchers,
     vscode.workspace.onDidChangeWorkspaceFolders(refreshSoon),
+    // A watcher misses .pio when files.watcherExclude covers it: the end of this extension's own
+    // tasks refreshes the tree too.
+    vscode.tasks.onDidEndTask((e) => e.execution.task.definition.type === TASK_TYPE && refreshSoon()),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('pioProjects.exclude') && refreshSoon())
   );
 
-  const revealProjectOf = async (fsPath, focus) => {
-    const project = tree.projectFor(fsPath);
-    if (!project) return false;
-    await view.reveal(project, { select: true, focus, expand: focus });
-    return true;
+  // Select the project of the file in the active tab. Tabs rather than text editors, so a file
+  // shown in another editor, such as a Markdown viewer, counts too. A file opened while the panel
+  // is hidden, or before the tree is read, is followed once the panel shows or the tree is read.
+  let followed;
+  const follow = () => {
+    if (!view.visible || !config().get('followActiveEditor')) return;
+    const uri = activeFile();
+    if (!uri || uri.toString() === followed) return;
+    const project = tree.projectFor(uri.fsPath);
+    if (!project) return;
+    followed = uri.toString();
+    view.reveal(project, { select: true, focus: false, expand: false }).then(undefined, () => {});
   };
 
   for (const action of Object.keys(ACTIONS)) {
@@ -357,18 +417,10 @@ function activate(context) {
     vscode.commands.registerCommand('pioProjects.refresh', () => tree.refresh()),
     vscode.commands.registerCommand('pioProjects.openFolder', (node) => vscode.env.openExternal(vscode.Uri.file(node.dir))),
     vscode.commands.registerCommand('pioProjects.openIni', (node) => vscode.window.showTextDocument(node.ini)),
-    vscode.commands.registerCommand('pioProjects.reveal', async (uri) => {
-      const target = uri || (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri);
-      if (!target) return;
-      if (!(await revealProjectOf(target.fsPath, true))) {
-        vscode.window.showInformationMessage('PIO Projects: no PlatformIO project contains this folder.');
-      }
-    }),
-    vscode.window.onDidChangeActiveTextEditor((editor) => {
-      if (!editor || !view.visible || editor.document.uri.scheme !== 'file') return;
-      if (!config().get('followActiveEditor')) return;
-      revealProjectOf(editor.document.uri.fsPath, false).catch(() => {});
-    })
+    vscode.window.tabGroups.onDidChangeTabs(follow),
+    vscode.window.tabGroups.onDidChangeTabGroups(follow),
+    view.onDidChangeVisibility(follow),
+    tree.onDidChangeTreeData(follow)
   );
 
   tree.refresh();
@@ -376,4 +428,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, _internal: { parseIni, savedBinary, commandFor } };
+module.exports = { activate, deactivate, _internal: { parseIni, lastBuild, commandFor, flashSegments } };
