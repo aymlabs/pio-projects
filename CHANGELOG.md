@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+The README no longer holds the notes for developing and publishing the extension.
+
 ## 0.1.1
 
 The README shows a screenshot of the panel, and no longer lists PlatformIO Core as a separate prerequisite, since the PlatformIO IDE and pioarduino IDE extensions install it.
