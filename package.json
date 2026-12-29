@@ -1,0 +1,273 @@
+{
+  "name": "pio-projects",
+  "displayName": "PIO Projects",
+  "description": "All PlatformIO projects of the workspace in one tree. Expand a project, right-click an env, then build, flash or monitor it, without switching the active env.",
+  "version": "0.1.0",
+  "publisher": "aymlabs",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aymlabs/pio-projects"
+  },
+  "bugs": {
+    "url": "https://github.com/aymlabs/pio-projects/issues"
+  },
+  "homepage": "https://github.com/aymlabs/pio-projects#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "platformio",
+    "pioarduino",
+    "esp32",
+    "arduino",
+    "embedded",
+    "firmware",
+    "monorepo"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:**/platformio.ini"
+  ],
+  "contributes": {
+    "views": {
+      "explorer": [
+        {
+          "id": "pioProjects",
+          "name": "PIO Projects",
+          "icon": "$(circuit-board)"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "pioProjects.refresh",
+        "title": "Refresh",
+        "category": "PIO Projects",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pioProjects.openFolder",
+        "title": "Open in File Explorer",
+        "category": "PIO Projects",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "pioProjects.openIni",
+        "title": "Open platformio.ini",
+        "category": "PIO Projects",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "pioProjects.reveal",
+        "title": "Show in PIO Projects",
+        "category": "PIO Projects"
+      },
+      {
+        "command": "pioProjects.build",
+        "title": "Build",
+        "category": "PIO Projects",
+        "icon": "$(check)"
+      },
+      {
+        "command": "pioProjects.upload",
+        "title": "Build & Flash",
+        "category": "PIO Projects",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "pioProjects.uploadMonitor",
+        "title": "Build, Flash & Monitor",
+        "category": "PIO Projects",
+        "icon": "$(debug-start)"
+      },
+      {
+        "command": "pioProjects.monitor",
+        "title": "Monitor",
+        "category": "PIO Projects",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "pioProjects.monitorLog",
+        "title": "Monitor to Log File",
+        "category": "PIO Projects",
+        "icon": "$(output)"
+      },
+      {
+        "command": "pioProjects.flash",
+        "title": "Flash Last Binary",
+        "category": "PIO Projects",
+        "icon": "$(zap)"
+      },
+      {
+        "command": "pioProjects.clean",
+        "title": "Clean",
+        "category": "PIO Projects",
+        "icon": "$(trash)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "pioProjects.refresh",
+          "when": "view == pioProjects",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "pioProjects.build",
+          "when": "view == pioProjects && viewItem =~ /^pioEnv/",
+          "group": "1_run@1"
+        },
+        {
+          "command": "pioProjects.upload",
+          "when": "view == pioProjects && viewItem =~ /^pioEnv/",
+          "group": "1_run@2"
+        },
+        {
+          "command": "pioProjects.uploadMonitor",
+          "when": "view == pioProjects && viewItem =~ /^pioEnv/",
+          "group": "1_run@3"
+        },
+        {
+          "command": "pioProjects.monitor",
+          "when": "view == pioProjects && viewItem =~ /^pioEnv/",
+          "group": "2_monitor@1"
+        },
+        {
+          "command": "pioProjects.monitorLog",
+          "when": "view == pioProjects && viewItem =~ /^pioEnv/",
+          "group": "2_monitor@2"
+        },
+        {
+          "command": "pioProjects.flash",
+          "when": "view == pioProjects && viewItem == pioEnvBin",
+          "group": "3_flash@1"
+        },
+        {
+          "command": "pioProjects.clean",
+          "when": "view == pioProjects && viewItem =~ /^pioEnv/",
+          "group": "4_clean@1"
+        },
+        {
+          "command": "pioProjects.openFolder",
+          "when": "view == pioProjects && viewItem == pioProject",
+          "group": "9_open@1"
+        },
+        {
+          "command": "pioProjects.openIni",
+          "when": "view == pioProjects && viewItem == pioProject",
+          "group": "9_open@2"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "pioProjects.reveal",
+          "when": "explorerResourceIsFolder || resourceFilename == platformio.ini",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "pioProjects.build",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.upload",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.uploadMonitor",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.monitor",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.monitorLog",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.flash",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.clean",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.openFolder",
+          "when": "false"
+        },
+        {
+          "command": "pioProjects.openIni",
+          "when": "false"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "pioProjects",
+        "required": [
+          "dir",
+          "env",
+          "action"
+        ],
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "Project folder"
+          },
+          "env": {
+            "type": "string",
+            "description": "PlatformIO env"
+          },
+          "action": {
+            "type": "string",
+            "description": "build, upload, uploadMonitor, monitor, monitorLog, flash, clean"
+          }
+        }
+      }
+    ],
+    "configuration": {
+      "title": "PIO Projects",
+      "properties": {
+        "pioProjects.pioPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `pio` executable. Empty: the PlatformIO installation in your home folder, then `pio` on the PATH."
+        },
+        "pioProjects.exclude": {
+          "type": "string",
+          "default": "**/{.pio,.git,node_modules}/**",
+          "markdownDescription": "Glob of `platformio.ini` files to leave out of the tree, such as `**/{.pio,.git,node_modules,legacy}/**`."
+        },
+        "pioProjects.followActiveEditor": {
+          "type": "boolean",
+          "default": true,
+          "description": "Select the project of the file in the active editor."
+        },
+        "pioProjects.gitAddSavedBinaries": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Before **Flash Last Binary**, `git add` the saved binary if git does not track it yet, for teams that commit `bin/`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "vsce package",
+    "publish:vsce": "vsce publish",
+    "publish:ovsx": "ovsx publish"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0",
+    "ovsx": "^0.10.0"
+  }
+}

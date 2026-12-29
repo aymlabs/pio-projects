@@ -1,0 +1,30 @@
+# Publishes the extension to the Visual Studio Marketplace and to Open VSX when a
+# version tag such as v0.1.0 is pushed. The repository secrets VSCE_PAT and
+# OVSX_PAT hold the two publishing tokens.
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx vsce package --out pio-projects.vsix
+      - run: npx vsce publish --packagePath pio-projects.vsix
+        env:
+          VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      - run: npx ovsx publish pio-projects.vsix
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: pio-projects.vsix
