@@ -137,7 +137,7 @@ class ProjectTree {
       const dir = path.dirname(uri.fsPath);
       const rel = vscode.workspace.asRelativePath(dir, multiRoot);
       const { envs, defaultEnvs } = parseIni(text);
-      const project = { kind: 'project', dir, ini: uri, name: path.basename(dir), sortKey: rel.replace(/\\/g, '/') };
+      const project = { kind: 'project', dir, name: path.basename(dir), sortKey: rel.replace(/\\/g, '/') };
       project.envNodes = envs.map((env) => {
         const build = lastBuild(dir, env);
         return { kind: 'env', project, env, isDefault: defaultEnvs.includes(env), binTime: build ? build.time : null };
@@ -175,6 +175,9 @@ class ProjectTree {
       item.id = node.dir;
       item.tooltip = node.dir;
       item.contextValue = 'pioProject';
+      // A click on the name reveals the folder; with a command, VS Code expands the envs only
+      // from the arrow. Selecting the project from Follow Active Editor runs no command.
+      item.command = { command: 'pioProjects.revealInExplorer', title: 'Reveal in Explorer View', arguments: [node] };
       return item;
     }
     const item = new vscode.TreeItem(node.env, C.None);
@@ -415,8 +418,12 @@ function activate(context) {
   }
   context.subscriptions.push(
     vscode.commands.registerCommand('pioProjects.refresh', () => tree.refresh()),
-    vscode.commands.registerCommand('pioProjects.openFolder', (node) => vscode.env.openExternal(vscode.Uri.file(node.dir))),
-    vscode.commands.registerCommand('pioProjects.openIni', (node) => vscode.window.showTextDocument(node.ini)),
+    // Revealing the project's platformio.ini opens its folder in the Explorer file tree; revealing
+    // the folder next selects it and leaves it open.
+    vscode.commands.registerCommand('pioProjects.revealInExplorer', async (node) => {
+      await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(path.join(node.dir, 'platformio.ini')));
+      await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(node.dir));
+    }),
     vscode.window.tabGroups.onDidChangeTabs(follow),
     vscode.window.tabGroups.onDidChangeTabGroups(follow),
     view.onDidChangeVisibility(follow),

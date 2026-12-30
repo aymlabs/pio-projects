@@ -51,18 +51,6 @@
         "icon": "$(refresh)"
       },
       {
-        "command": "pioProjects.openFolder",
-        "title": "Open in File Explorer",
-        "category": "PIO Projects",
-        "icon": "$(folder-opened)"
-      },
-      {
-        "command": "pioProjects.openIni",
-        "title": "Open platformio.ini",
-        "category": "PIO Projects",
-        "icon": "$(go-to-file)"
-      },
-      {
         "command": "pioProjects.build",
         "title": "Build",
         "category": "PIO Projects",
@@ -148,16 +136,6 @@
           "command": "pioProjects.clean",
           "when": "view == pioProjects && viewItem =~ /^pioEnv/",
           "group": "4_clean@1"
-        },
-        {
-          "command": "pioProjects.openFolder",
-          "when": "view == pioProjects && viewItem == pioProject",
-          "group": "9_open@1"
-        },
-        {
-          "command": "pioProjects.openIni",
-          "when": "view == pioProjects && viewItem == pioProject",
-          "group": "9_open@2"
         }
       ],
       "commandPalette": [
@@ -187,14 +165,6 @@
         },
         {
           "command": "pioProjects.clean",
-          "when": "false"
-        },
-        {
-          "command": "pioProjects.openFolder",
-          "when": "false"
-        },
-        {
-          "command": "pioProjects.openIni",
           "when": "false"
         }
       ]

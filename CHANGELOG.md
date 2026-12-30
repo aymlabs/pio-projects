@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+Clicking a project's name selects and opens its folder in the Explorer file tree, and the arrow to its left shows its envs. Projects no longer have a right-click menu, so **Open in File Explorer** and **Open platformio.ini** are gone.
+
 ## 0.1.2
 
 The README no longer holds the notes for developing and publishing the extension.

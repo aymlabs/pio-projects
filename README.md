@@ -32,7 +32,7 @@ Right-click an env:
 | Flash Last Binary (ESP32) | Writes the env's last build to the board again without compiling, and keeps the board's stored settings. Appears only after a build with the pioarduino platform, see [Flash Last Binary in detail](#flash-last-binary-esp32-in-detail) |
 | Clean | Deletes the env's build output |
 
-Right-click a project for **Open in File Explorer** and **Open platformio.ini**.
+Click a project's name to select and open its folder in the Explorer file tree. Click the arrow to its left to show its envs.
 
 When you switch to a file that belongs to a project, whichever editor shows it, the panel selects that project. A file outside every project, such as a shared library, leaves the selection as it was.
 
