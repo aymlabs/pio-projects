@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4
+
+The README shows a second screenshot, and is shorter.
+
 ## 0.1.3
 
 Clicking a project's name selects and opens its folder in the Explorer file tree, and the arrow to its left shows its envs. Projects no longer have a right-click menu, so **Open in File Explorer** and **Open platformio.ini** are gone.

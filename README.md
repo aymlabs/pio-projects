@@ -4,7 +4,7 @@ A VS Code extension for workspaces that hold many PlatformIO projects. It lists 
 
 It is not affiliated with PlatformIO.
 
-![alt text](images/screenshot.png)
+<img src="images/screenshot1.png" alt="alt text" width="430">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<img src="images/screenshot2.png" alt="alt text" width="300">
 
 ## Before you start
 
@@ -13,10 +13,9 @@ You need the PlatformIO IDE or pioarduino IDE extension. PIO Projects uses them 
 ## Getting started
 
 1. Install **PIO Projects** from the Extensions view (Ctrl+Shift+X).
-2. Open a folder or workspace that holds one or more PlatformIO projects, that is folders with a `platformio.ini` file.
-3. In the Explorer sidebar, open the **PIO Projects** panel. It lists every project.
-4. Expand a project to see its envs. A `*` marks the default env.
-5. Right-click an env and choose what to do, for instance **Build & Flash**. The output appears in a terminal.
+2. In the Explorer sidebar, open the **PIO Projects** panel. It lists every project.
+3. Expand a project to see its envs. A `*` marks the default env.
+4. Right-click an env and choose what to do, for instance **Build & Flash**. The output appears in a terminal.
 
 ## What you can do
 
@@ -55,7 +54,7 @@ Running an action again replaces the earlier run. An action that needs the seria
 
 ### The tree
 
-Every folder of the workspace that holds a `platformio.ini` is a project. The tree is read straight from those files rather than from PlatformIO, so it appears at once and follows every edit. The `*` marks the env named in `default_envs`.
+Every folder of the workspace that holds a `platformio.ini` is a project.
 
 ### Commands run for each action
 
