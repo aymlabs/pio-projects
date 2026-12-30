@@ -19,4 +19,12 @@ Use step 2 rather than F5 the first time: in a workspace with several folders, F
 
 ## Publish a release
 
-Push a tag such as `v0.1.0`. [The publish workflow](.github/workflows/publish.yml) then publishes the extension to the Visual Studio Marketplace and to Open VSX.
+Releases are published by hand to the Visual Studio Marketplace only.
+
+1. Set the new version in `package.json` and `package-lock.json`, and add it to `CHANGELOG.md`.
+2. Commit and push to `main`.
+3. In a terminal in this folder, run `npx vsce package`. It writes `pio-projects-<version>.vsix`.
+4. Open <https://marketplace.visualstudio.com/manage/publishers/aymlabs>, click the **...** next to **PIO Projects**, choose **Update** and upload the `.vsix` file.
+5. Once the Marketplace has verified it, check the version on the extension's public page.
+
+The repository also holds [an automatic publish workflow](.github/workflows/publish.yml), which is not used. GitHub would run it on every version tag, such as `v0.1.4`, to publish the extension to the Visual Studio Marketplace and to Open VSX. It cannot publish anything until the publishing tokens are stored as the repository secrets `VSCE_PAT` and `OVSX_PAT`.
